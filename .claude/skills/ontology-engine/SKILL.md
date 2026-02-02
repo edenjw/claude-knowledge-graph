@@ -1,11 +1,11 @@
 ---
 name: ontology-engine
-description: Convert markdown vault to RDF/TTL knowledge graph. Extract persons, projects, meetings, and relationships into semantic triples.
+description: Convert Obsidian vault to RDF/TTL knowledge graph. Extract projects, topics, journal entries, meetings, and relationships across 8 domains.
 ---
 
 # Ontology Engine
 
-Convert markdown vault to RDF/TTL ontology for semantic querying.
+Convert Obsidian vault to RDF/TTL ontology for semantic querying.
 
 ## Usage
 
@@ -13,17 +13,16 @@ Convert markdown vault to RDF/TTL ontology for semantic querying.
 
 ```bash
 source .venv/bin/activate && \
-python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ./vault --output ./knowledge.ttl
+python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ~/dev/obsidian/my-vault \
+  --output ./knowledge.ttl
 ```
 
-### With Custom Folders
+### Fast Build (skip Confluence exports)
 
 ```bash
 source .venv/bin/activate && \
-python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ./vault \
-  --persons-dir contacts \
-  --projects-dir work \
-  --output ./knowledge.ttl
+python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ~/dev/obsidian/my-vault \
+  --skip-confluence --output ./knowledge.ttl
 ```
 
 ## Parameters
@@ -32,56 +31,60 @@ python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ./vault \
 |-----------|---------|-------------|
 | `vault_path` | Required | Root vault directory |
 | `--output` | `knowledge.ttl` | Output TTL file |
-| `--persons-dir` | `persons` | Person files folder |
-| `--projects-dir` | `projects` | Project files folder |
-| `--archives-dir` | `archives` | Archived projects folder |
+| `--max-files-per-project` | `50` | Max files per project folder |
+| `--max-files-per-topic` | `30` | Max files per topic folder |
+| `--skip-confluence` | `false` | Skip Confluence Export files |
+
+## Vault Structure
+
+```
+my-vault/
+├── Projects/          → Project entities (active)
+├── Topics/            → Topic + Note entities
+├── Journal/
+│   ├── DayOne/        → JournalEntry (diary)
+│   ├── Meetings/      → Meeting entities
+│   └── Cursor History/→ JournalEntry (dev-log)
+├── _Archive_/         → Note entities (archived)
+├── _Settings_/        → Skipped (system files)
+├── _Inbox_/           → Note entities (inbox)
+├── AI/                → Note entities
+└── *.md               → Note entities (root)
+```
 
 ## Extraction Rules
 
-### Person Files
+### Projects (Projects/)
 
-**Location**: `{vault}/{persons-dir}/*.md`
-
-**Filename Pattern**: `Name_Organization.md`
+Each immediate subfolder = one Project entity.
 
 **Extracted Fields**:
-- Name (from YAML `title` or filename)
-- Organization (from filename suffix)
-- Tags (from YAML `tags`)
-- Summary (from YAML `summary`)
-- Contact info (from YAML `contact`)
-- Last contact date (from YAML `last_contact`)
+- Name (from folder name)
+- Domain (auto-classified)
+- Company (auto-detected from known companies)
+- File count
+- Tags, summary (from file frontmatter)
+- Tech stacks (from content matching)
+- Meetings (from date headings in files)
 
-### Project Files
+### Topics (Topics/)
 
-**Location**: `{vault}/{projects-dir}/*/`, `{vault}/{archives-dir}/*/`
+Each subfolder = one Topic entity with child Note entities.
 
-**Folder Pattern**: `YYMM ProjectName` or `YYMMDD ProjectName`
+### Journal Entries (Journal/)
 
-**Extracted Fields**:
-- Project name
-- Start date (from folder name)
-- Tags
-- Summary
-- Status (active/archived)
-
-### Meetings
-
-**Pattern**: `## YYYY.MM.DD` or `## YYYY-MM-DD` headings
-
-**Extracted Fields**:
-- Date
-- Summary (content under heading)
-- Topics (hashtags in content)
-- Participants (from [[wikilinks]])
+- `DayOne/*.md` → JournalEntry (type: diary)
+- `Meetings/*.md` → Meeting entity
+- `Cursor History/*.md` → JournalEntry (type: dev-log)
 
 ### Relationships
 
-**From [[Wikilinks]]**:
-- Person → Person: `:knows`
-- Person → Project: `:involvedIn`
-- Meeting → Person: `:participant`
-- Meeting → Project: `:relatedTo`
+| Pattern | Relationship |
+|---------|-------------|
+| `[[Wikilink]]` | `:linksTo` |
+| Folder structure | `:partOf` |
+| Path matching | `:belongsTo` (Company) |
+| Content matching | `:usesTech` (TechStack) |
 
 ## Output Schema
 
@@ -89,48 +92,45 @@ python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ./vault \
 
 | Class | Description |
 |-------|-------------|
-| `:Person` | Individual person |
 | `:Project` | Project or initiative |
-| `:Meeting` | Meeting, call, or interaction |
-| `:Organization` | Company or group |
-| `:Topic` | Discussion topic |
+| `:Company` | Company/organization |
+| `:Organization` | Generic organization |
+| `:Meeting` | Meeting or interaction |
+| `:JournalEntry` | Diary or dev-log entry |
+| `:Note` | General note/article |
+| `:Topic` | Subject/category |
+| `:TechStack` | Technology/framework |
+| `:Domain` | Knowledge domain |
+
+### Domains (8)
+
+Career, Personal, Development, Entrepreneurship, Business, Faith, PKM, AI
 
 ### Properties
 
 | Property | Domain | Range |
 |----------|--------|-------|
 | `:name` | Any | string |
-| `:date` | Meeting/Project | date |
+| `:date` | Entity | date |
 | `:summary` | Any | string |
-| `:filePath` | Person/Project | string |
+| `:filePath` | Any | string |
 | `:tag` | Any | string |
-| `:participant` | Meeting | Person |
-| `:affiliatedWith` | Person | Organization |
-| `:involvedIn` | Person | Project |
+| `:domainName` | Any | string |
+| `:status` | Project/Note | string |
+| `:fileCount` | Project/Topic | integer |
+| `:domain` | Any | Domain |
+| `:belongsTo` | Project | Company |
+| `:relatedCompany` | Note | Company |
+| `:usesTech` | Project | TechStack |
+| `:linksTo` | Any | Any |
+| `:partOf` | Note | Topic |
 | `:relatedTo` | Meeting | Project |
 | `:hasTopic` | Meeting | Topic |
-| `:knows` | Person | Person |
-
-## Example Output
-
-```turtle
-@prefix : <http://obsidian.local/ontology#> .
-@prefix data: <http://obsidian.local/data#> .
-
-data:John_Doe a :Person ;
-    :name "John Doe"@en ;
-    :affiliatedWith data:Acme_Corp ;
-    :summary "Senior developer specializing in AI" ;
-    :filePath "persons/John_Doe_Acme.md" .
-
-data:Acme_Corp a :Organization ;
-    :name "Acme Corp"@en .
-
-data:John_Doe_meeting_0 a :Meeting ;
-    :participant data:John_Doe ;
-    :date "2024-01-15"^^xsd:date ;
-    :summary "Project kickoff discussion" .
-```
+| `:role` | Company | string |
+| `:period` | Company | string |
+| `:alias` | Company | string |
+| `:category` | TechStack | string |
+| `:entryType` | JournalEntry | string |
 
 ## Dependencies
 

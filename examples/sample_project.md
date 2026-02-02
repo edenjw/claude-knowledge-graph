@@ -1,44 +1,38 @@
 ---
-title: AI Automation Platform
-date: 2024-01-01
+title: 에하드성경
 tags:
-  - AI
-  - automation
-  - product
-summary: Building an AI-powered automation platform for enterprise workflows.
+  - bible
+  - react-native
+  - expo
+  - supabase
+summary: 성경 앱 + 콘텐츠 플랫폼. React Native(Expo) + Next.js + Tamagui + Supabase.
 ---
 
-# AI Automation Platform
+# 에하드성경 (Echad Bible App)
 
 ## Overview
 
-An AI-powered platform that automates repetitive enterprise workflows using machine learning.
+이스라엘 히브리어 원문 기반 성경 앱. 토라 포션, 절기 캘린더, 사용자 메모 기능.
 
-## Goals
+## Tech Stack
 
-- Reduce manual data entry by 80%
-- Integrate with existing enterprise systems
-- Provide real-time analytics dashboard
+- React Native (Expo)
+- Next.js (웹 버전)
+- Tamagui (크로스 플랫폼 UI)
+- Supabase (인증 + DB)
+- MongoDB (성경 API)
+- Zustand (상태관리)
+- AWS ECS Fargate (성경 API 서버)
 
-## Progress Log
+## Progress
 
-### 2024.03.01 Sprint Review
+### 2025.01.15 기술 스택 확정
 
-Completed MVP features.
-- User authentication done
-- Basic workflow builder working
-- #AI model integration in progress
+Monorepo 구조로 결정. [[Tamagui]] 도입.
+- apps/native (Expo)
+- apps/web (Next.js)
+- packages/ui (Tamagui 컴포넌트)
 
-### 2024.02.01 Architecture Planning
+### 2024.12.01 MVP 기획
 
-Defined technical architecture.
-- Microservices approach
-- Cloud-native deployment
-- See [[John Doe]] for backend specs
-
-### 2024.01.15 Project Kickoff
-
-Initial planning session.
-- Defined scope and timeline
-- Assigned team roles
-- Set up development environment
+성경 역본 데이터 + 사용자 메모 기능 우선.

@@ -1,6 +1,6 @@
 ---
 name: ontology-sync
-description: Sync markdown vault to TTL knowledge graph. Wrapper around ontology-engine for easy vault synchronization.
+description: Sync Obsidian vault to TTL knowledge graph. Wrapper around ontology-engine for easy synchronization.
 ---
 
 # Ontology Sync
@@ -16,12 +16,19 @@ source .venv/bin/activate && \
 python .claude/skills/ontology-sync/scripts/sync_vault.py
 ```
 
-### With Options
+### Fast Sync (skip Confluence exports)
+
+```bash
+source .venv/bin/activate && \
+python .claude/skills/ontology-sync/scripts/sync_vault.py --skip-confluence
+```
+
+### Custom Vault Path
 
 ```bash
 source .venv/bin/activate && \
 python .claude/skills/ontology-sync/scripts/sync_vault.py \
-  --vault ./my-vault \
+  --vault ~/dev/obsidian/my-vault \
   --output ./knowledge.ttl
 ```
 
@@ -29,11 +36,11 @@ python .claude/skills/ontology-sync/scripts/sync_vault.py \
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `--vault` | `./vault` | Vault directory |
+| `--vault` | `~/dev/obsidian/my-vault` | Vault directory |
 | `--output` | `./knowledge.ttl` | Output TTL file |
-| `--persons-dir` | `persons` | Person files folder |
-| `--projects-dir` | `projects` | Project files folder |
-| `--archives-dir` | `archives` | Archives folder |
+| `--max-files-per-project` | `50` | Max files per project |
+| `--max-files-per-topic` | `30` | Max files per topic |
+| `--skip-confluence` | `false` | Skip Confluence exports |
 
 ## Output
 
@@ -42,17 +49,20 @@ python .claude/skills/ontology-sync/scripts/sync_vault.py \
 ## Statistics
 
 After sync, displays:
-- Person count
 - Project count
-- Meeting count
-- Organization count
 - Topic count
+- Journal entry count
+- Meeting count
+- Company count
+- Tech stack count
+- Domain count
+- Files processed
+- Wikilinks resolved
 - Total triples
 
 ## When to Use
 
-- After adding new person/project files
-- After updating meeting records
+- After adding/updating vault files
 - Before querying the knowledge graph
 - As part of vault maintenance workflow
 

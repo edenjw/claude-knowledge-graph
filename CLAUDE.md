@@ -1,12 +1,33 @@
 # CLAUDE.md
 
-Claude Code 가이드 - 지식 그래프 자동화
+Claude Code 가이드 - 옵시디언 지식 그래프
 
 ---
 
 ## 개요
 
-마크다운 노트를 RDF/TTL 지식 그래프로 변환하고 SPARQL로 질의하는 시스템.
+옵시디언 볼트(~7,600+ 마크다운 파일)를 RDF/TTL 지식 그래프로 변환하고 SPARQL로 질의하는 시스템.
+8개 도메인(Career, Personal, Development, Entrepreneurship, Business, Faith, PKM, AI)으로 자동 분류.
+
+---
+
+## 볼트 구조
+
+```
+my-vault/
+├── Projects/          # 회사/개인 프로젝트 (바이브존 3001, Echad 61, 등)
+├── Topics/            # 주제별 참조 자료 (3865개)
+├── Journal/           # 일기, 미팅, 커서 히스토리 (359개)
+│   ├── DayOne/        # 일기 (336개)
+│   ├── Meetings/      # 미팅 노트 (16개)
+│   └── Cursor History/# 개발 로그 (6개)
+├── _Archive_/         # 과거 연구/자료 (96개)
+├── _Settings_/        # 시스템 설정, 프롬프트, 템플릿 (68개)
+├── _Inbox_/           # 처리 대기 문서 (27개)
+├── AI/                # AI 생성 콘텐츠 (2개)
+├── scripts/           # 자동화 스크립트 (5개)
+└── *.md               # 루트 파일 (6개)
+```
 
 ---
 
@@ -14,19 +35,15 @@ Claude Code 가이드 - 지식 그래프 자동화
 
 ### knowledge-graph-manager
 
-메인 에이전트. 지식 그래프 생성 및 질의 워크플로우를 관리합니다.
+메인 에이전트. 지식 그래프 생성 및 질의 워크플로우 관리.
 
 **트리거:**
 - "지식 그래프 빌드해줘"
 - "그래프 동기화해줘"
-- "[이름]에 대해 알려줘"
+- "바이브존 업무 히스토리"
+- "React Native 프로젝트"
+- "최근 일기"
 - "활성 프로젝트 보여줘"
-
-**워크플로우:**
-1. TTL 파일 존재 확인
-2. 없으면 vault → TTL 변환
-3. SPARQL 질의 실행
-4. 결과 정리하여 응답
 
 ---
 
@@ -38,14 +55,15 @@ Claude Code 가이드 - 지식 그래프 자동화
 
 ```bash
 source .venv/bin/activate && \
-python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ./vault --output ./knowledge.ttl
+python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ~/dev/obsidian/my-vault \
+  --output ./knowledge.ttl
 ```
 
 **옵션:**
 ```bash
---persons-dir contacts     # 인물 폴더 (기본: persons)
---projects-dir work        # 프로젝트 폴더 (기본: projects)
---archives-dir old         # 아카이브 폴더 (기본: archives)
+--skip-confluence           # Confluence Export 건너뛰기 (빠른 빌드)
+--max-files-per-project 50  # 프로젝트당 최대 파일 수
+--max-files-per-topic 30    # 토픽당 최대 파일 수
 ```
 
 ### ontology-query
@@ -77,7 +95,6 @@ python .claude/skills/ontology-sync/scripts/sync_vault.py
 ## Python 환경
 
 **항상 venv 활성화 후 실행:**
-
 ```bash
 source .venv/bin/activate
 ```
@@ -89,118 +106,72 @@ source .venv/bin/activate
 
 ---
 
-## 마크다운 형식
-
-### 인물 파일
-
-**위치:** `vault/persons/`
-
-**파일명:** `Name_Organization.md`
-
-```markdown
----
-title: John Doe
-date: 2024-01-15
-tags:
-  - developer
-  - AI
-summary: Senior developer at Acme
-contact:
-  email: john@acme.com
-  linkedin: https://linkedin.com/in/john
-last_contact: 2024-03-10
----
-
-# John Doe
-
-## Basic Info
-
-소개 내용...
-
-## Meeting Records
-
-### 2024.03.10 Lunch
-
-미팅 내용...
-```
-
-### 프로젝트 폴더
-
-**위치:** `vault/projects/YYMM ProjectName/`
-
-```
-vault/projects/
-├── 2401 AI Platform/
-│   └── README.md
-└── 2403 Mobile App/
-    └── specs.md
-```
-
----
-
 ## 프리셋 쿼리
 
-### 인물
+### 일반
 
 ```bash
-# 모든 인물
---preset all_persons
+--preset stats              # 전체 통계
+--preset domain_stats       # 도메인별 통계
+--preset search_keyword --param "키워드"  # 전체 검색
+```
 
-# 특정 인물 미팅
---preset person_meetings --param "John"
+### 🏢 Career (경력)
 
-# 논의 주제
---preset person_topics --param "John"
+```bash
+--preset all_companies      # 모든 회사
+--preset company_history --param "바이브존"  # 회사별 히스토리
+--preset company_notes --param "겟차"      # 회사 관련 노트
+--preset career_domain      # Career 도메인 프로젝트
+```
 
-# 참여 프로젝트
---preset person_projects --param "John"
+### 💻 Development (개발)
 
-# 아는 사람들
---preset person_network --param "John"
+```bash
+--preset all_tech           # 모든 기술 스택
+--preset tech_projects --param "React Native"  # 기술별 프로젝트
+--preset project_tech_stack --param "Echad"    # 프로젝트 기술 스택
+--preset dev_topics         # 개발 토픽
+```
 
-# 조직 소속
---preset org_members --param "Acme"
+### ✝️ Faith (신앙)
+
+```bash
+--preset faith_topics       # Faith 토픽
+--preset faith_notes --param "토라"  # Faith 노트 검색
+--preset faith_all          # Faith 전체 엔티티
+```
+
+### 👨‍👩‍👧 Personal (개인)
+
+```bash
+--preset recent_journal     # 최근 일기
+--preset journal_by_date --param "2025-01"  # 기간별 일기
+--preset personal_topics    # 개인 토픽
 ```
 
 ### 프로젝트
 
 ```bash
-# 모든 프로젝트
---preset all_projects
-
-# 활성 프로젝트
---preset active_projects
-
-# 아카이브
---preset archived_projects
-
-# 상세 정보
---preset project_details --param "AI"
-
-# 프로젝트 미팅
---preset project_meetings --param "AI"
-
-# 참여자
---preset project_participants --param "AI"
-
-# 키워드 검색
---preset search_projects --param "automation"
+--preset all_projects       # 모든 프로젝트
+--preset active_projects    # 활성 프로젝트
+--preset project_details --param "Echad"  # 프로젝트 상세
+--preset project_timeline   # 타임라인
+--preset search_projects --param "키워드"  # 프로젝트 검색
 ```
 
-### 미팅/기타
+### 미팅
 
 ```bash
-# 최근 미팅
---preset recent_meetings
+--preset recent_meetings    # 최근 미팅
+--preset meetings_by_date --param "2025-01"  # 기간별 미팅
+```
 
-# 특정 월
---preset meetings_by_date --param "2024-03"
+### 관계
 
-# 키워드 검색
---preset search_keyword --param "investment"
-
-# 통계
---preset stats
+```bash
+--preset linked_entities --param "에하드"  # 연결된 엔티티
+--preset cross_domain       # 도메인 간 연결
 ```
 
 ---
@@ -209,10 +180,9 @@ vault/projects/
 
 ```bash
 python .claude/skills/ontology-query/scripts/query_knowledge.py ./knowledge.ttl \
-  --query "SELECT ?name ?org WHERE {
-    ?p a :Person ; :name ?name .
-    OPTIONAL { ?p :affiliatedWith ?o . ?o :name ?org }
-  } ORDER BY ?name"
+  --query "SELECT ?name ?domain WHERE {
+    ?p a :Project ; :name ?name ; :domainName ?domain
+  } ORDER BY ?domain ?name"
 ```
 
 ---
@@ -223,22 +193,40 @@ python .claude/skills/ontology-query/scripts/query_knowledge.py ./knowledge.ttl 
 
 | 클래스 | 설명 |
 |--------|------|
-| `:Person` | 인물 |
 | `:Project` | 프로젝트 |
-| `:Meeting` | 미팅 |
+| `:Company` | 회사 |
 | `:Organization` | 조직 |
+| `:Meeting` | 미팅 |
+| `:JournalEntry` | 일기/개발로그 |
+| `:Note` | 일반 노트 |
 | `:Topic` | 주제 |
+| `:TechStack` | 기술 스택 |
+| `:Domain` | 도메인 |
 
-### 관계
+### 도메인 (8개)
+
+| 도메인 | 설명 |
+|--------|------|
+| Career | 회사, 직책, 업무 |
+| Personal | 일기, 가족, 여행 |
+| Development | 기술, 프레임워크 |
+| Entrepreneurship | 창업, 사이드 프로젝트 |
+| Business | 투자, 재정, 전략 |
+| Faith | 성경, 설교, 토라 |
+| PKM | 볼트 설정, 시스템 |
+| AI | 프롬프트, 바이브코딩 |
+
+### 주요 관계
 
 | 관계 | 의미 |
 |------|------|
-| `:participant` | Meeting → Person |
-| `:affiliatedWith` | Person → Organization |
-| `:involvedIn` | Person → Project |
-| `:relatedTo` | Meeting → Project |
-| `:hasTopic` | Meeting → Topic |
-| `:knows` | Person → Person |
+| `:linksTo` | [[위키링크]] 연결 |
+| `:belongsTo` | 프로젝트 → 회사 |
+| `:usesTech` | 프로젝트 → 기술 스택 |
+| `:relatedTo` | 미팅 → 프로젝트 |
+| `:partOf` | 노트 → 토픽 |
+| `:hasTopic` | 미팅 → 주제 |
+| `:relatedCompany` | 노트 → 회사 |
 
 ---
 
@@ -246,34 +234,5 @@ python .claude/skills/ontology-query/scripts/query_knowledge.py ./knowledge.ttl 
 
 | 변수 | 기본값 | 설명 |
 |------|--------|------|
-| VAULT_PATH | ./vault | 마크다운 폴더 |
+| VAULT_PATH | ~/dev/obsidian/my-vault | 볼트 경로 |
 | OUTPUT_FILE | ./knowledge.ttl | 출력 파일 |
-| PERSONS_DIR | persons | 인물 폴더 |
-| PROJECTS_DIR | projects | 프로젝트 폴더 |
-| ARCHIVES_DIR | archives | 아카이브 폴더 |
-
----
-
-## 커스터마이징
-
-### 날짜 패턴 추가
-
-`vault_to_ttl.py`의 `extract_meetings()` 함수에서 패턴 추가:
-
-```python
-heading_patterns = [
-    # 기존 패턴들...
-    (r'#{2,3}\s*(\d{4})/(\d{2})/(\d{2})\s*(.*)', 'full'),  # 2024/01/15
-]
-```
-
-### 토픽 키워드 추가
-
-`vault_to_ttl.py`의 `extract_topics_from_content()` 함수:
-
-```python
-keyword_patterns = [
-    # 기존 패턴들...
-    r'(?:marketing|sales|finance)',  # 새 키워드 추가
-]
-```

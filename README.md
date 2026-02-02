@@ -1,60 +1,55 @@
 # Claude Knowledge Graph
 
-마크다운 노트를 RDF/TTL 지식 그래프로 변환하고 SPARQL로 질의하는 시스템. Claude Code 에이전트를 활용하여 시맨틱 검색을 자동화합니다.
+옵시디언 볼트를 RDF/TTL 지식 그래프로 변환하고 SPARQL로 질의하는 시스템.
+Claude Code 에이전트를 활용하여 8개 도메인에 걸친 시맨틱 검색을 자동화합니다.
+
+> **Fork**: [kubony/claude-knowledge-graph](https://github.com/kubony/claude-knowledge-graph)에서 포크하여 개인 볼트 구조에 맞게 커스터마이징.
 
 ## 주요 기능
 
-- **마크다운 → TTL 변환**: 인물, 프로젝트, 미팅 정보를 RDF 트리플로 추출
-- **SPARQL 질의**: 17개 프리셋 쿼리 + 커스텀 쿼리 지원
-- **자연어 인터페이스**: Claude Code로 "John에 대해 알려줘" 같은 질의
-- **관계 추출**: `[[위키링크]]`에서 knows/involvedIn 관계 자동 생성
+- **마크다운 → TTL 변환**: Projects, Topics, Journal에서 엔티티와 관계를 RDF 트리플로 추출
+- **8개 도메인 자동 분류**: Career, Personal, Development, Entrepreneurship, Business, Faith, PKM, AI
+- **30+ SPARQL 프리셋 쿼리**: 도메인별 + 크로스 도메인 쿼리 지원
+- **회사/기술 스택 자동 감지**: 10개 회사 + 40+ 기술 스택 자동 매핑
+- **관계 추출**: `[[위키링크]]`에서 엔티티 간 관계 자동 생성
+- **한국어 콘텐츠 지원**: UTF-8, NFD→NFC 정규화, 긴 파일명 처리
+- **로컬 전용**: 클라우드 의존성 없이 완전 로컬 실행
+
+## 볼트 구조
+
+```
+my-vault/
+├── Projects/          # 회사/개인 프로젝트 (바이브존, Echad, Berrypin 등)
+├── Topics/            # 주제별 참조 자료 (Faith, Frameworks, Business 등)
+│   └── References-Clippings/
+│       └── Notion/    # Notion 임포트 (3,200+ 파일)
+├── Journal/
+│   ├── DayOne/        # 일기 (336개)
+│   ├── Meetings/      # 미팅 노트 (16개)
+│   └── Cursor History/# 개발 로그 (6개)
+├── _Archive_/         # 과거 연구/자료
+├── _Settings_/        # 시스템 설정, 프롬프트, 템플릿
+├── _Inbox_/           # 처리 대기 문서
+├── AI/                # AI 생성 콘텐츠
+└── scripts/           # 자동화 스크립트
+```
 
 ## 빠른 시작
 
 ### 1. 설치
 
 ```bash
-git clone https://github.com/kubony/claude-knowledge-graph.git
+git clone https://github.com/edenjw/claude-knowledge-graph.git
 cd claude-knowledge-graph
 chmod +x setup.sh
 ./setup.sh
 ```
 
-### 2. 마크다운 파일 추가
+### 2. 볼트 경로 설정
 
-**인물 파일** (`vault/persons/`):
-```markdown
----
-title: John Doe
-tags: [developer, AI]
-summary: Senior developer at Acme Corp
-contact:
-  email: john@acme.com
-  linkedin: https://linkedin.com/in/john
----
-
-# John Doe
-
-## Meeting Records
-
-### 2024.01.15 Coffee Chat
-
-첫 만남. AI 프로젝트 논의.
-```
-
-**프로젝트 폴더** (`vault/projects/2401 AI Project/`):
-```markdown
----
-title: AI Automation
-tags: [AI, automation]
-summary: AI 자동화 플랫폼 개발
----
-
-# AI Automation
-
-## 2024.01.15 Kickoff
-
-프로젝트 시작. [[John Doe]] 참여.
+`.env` 파일을 편집:
+```bash
+VAULT_PATH=~/dev/obsidian/my-vault
 ```
 
 ### 3. 지식 그래프 생성
@@ -62,21 +57,49 @@ summary: AI 자동화 플랫폼 개발
 ```bash
 source .venv/bin/activate
 
-# 그래프 빌드
-python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ./vault
+# 빠른 빌드 (Confluence 제외)
+python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ~/dev/obsidian/my-vault \
+  --skip-confluence
 
-# 질의 실행
-python .claude/skills/ontology-query/scripts/query_knowledge.py ./knowledge.ttl --preset all_persons
+# 전체 빌드
+python .claude/skills/ontology-engine/scripts/vault_to_ttl.py ~/dev/obsidian/my-vault
 ```
 
-### 4. Claude Code 사용
+### 4. 쿼리 실행
+
+```bash
+# 전체 통계
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
+  --preset stats
+
+# 대화형 모드
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
+  --interactive
+```
+
+### 5. Claude Code 사용
 
 ```
 "지식 그래프 빌드해줘"
-"John에 대해 알려줘"
-"활성 프로젝트 보여줘"
-"AI 관련 미팅 찾아줘"
+"바이브존 업무 히스토리 보여줘"
+"React Native 프로젝트 알려줘"
+"성경 관련 토픽"
+"최근 일기 보여줘"
+"전체 통계"
 ```
+
+## 도메인
+
+| 도메인 | 설명 | 주요 소스 |
+|--------|------|----------|
+| 🏢 Career | 회사, 직책, 업무 | Projects/바이브존, Notion/회사 |
+| 🚀 Entrepreneurship | 창업, 사이드 프로젝트 | Projects/Echad, warmgrass |
+| 💻 Development | 기술 스택, 프레임워크 | Topics/Frameworks, Archive/Research |
+| ✝️ Faith | 성경, 설교, 토라포션 | Topics/Faith, Notion/설교 |
+| 💼 Business | 투자, 재정, 전략 | Topics/Business, Notion/주식 |
+| 👨‍👩‍👧 Personal | 일기, 가족, 여행 | Journal/DayOne, Notion/재정 |
+| ⚙️ PKM | 볼트 설정, 시스템 | _Settings_, scripts |
+| 🤖 AI/ML | 프롬프트, 바이브코딩 | Topics/Videos, AI/ |
 
 ## 파일 구조
 
@@ -89,19 +112,15 @@ claude-knowledge-graph/
 │       ├── ontology-engine/             # 변환 스킬
 │       │   ├── SKILL.md
 │       │   └── scripts/
-│       │       └── vault_to_ttl.py
+│       │       └── vault_to_ttl.py      # 핵심 변환기
 │       ├── ontology-query/              # 질의 스킬
 │       │   ├── SKILL.md
 │       │   └── scripts/
-│       │       └── query_knowledge.py
+│       │       └── query_knowledge.py   # SPARQL 쿼리
 │       └── ontology-sync/               # 동기화 스킬
 │           ├── SKILL.md
 │           └── scripts/
-│               └── sync_vault.py
-├── vault/                               # 마크다운 파일
-│   ├── persons/                         # 인물 파일
-│   ├── projects/                        # 활성 프로젝트
-│   └── archives/                        # 아카이브
+│               └── sync_vault.py        # 간편 동기화
 ├── examples/                            # 예시 파일
 ├── .env.example
 ├── requirements.txt
@@ -111,110 +130,115 @@ claude-knowledge-graph/
 
 ## 추출 규칙
 
-### 인물 파일
+### 프로젝트 (Projects/)
 
-**위치**: `vault/persons/*.md`
+| 추출 항목 | 소스 |
+|----------|------|
+| Name | 폴더명 |
+| Domain | 자동 분류 (폴더 경로 기반) |
+| Company | 자동 감지 (알려진 회사 매칭) |
+| Tech Stack | 콘텐츠에서 기술 키워드 매칭 |
+| Meetings | `## YYYY.MM.DD` 헤딩 섹션 |
+| Summary | YAML frontmatter `summary` |
+| Tags | YAML frontmatter `tags` |
 
-**파일명 패턴**: `이름_소속.md` → 소속 자동 추출
+### 토픽 (Topics/)
 
-**추출 필드**:
-| 필드 | 소스 |
-|------|------|
-| Name | YAML `title` / 파일명 |
-| Organization | 파일명 `_소속` 부분 |
-| Tags | YAML `tags` |
-| Summary | YAML `summary` |
-| Contact | YAML `contact` (email, phone, linkedin 등) |
-| Last Contact | YAML `last_contact` |
-| Meetings | `## YYYY.MM.DD` 섹션 |
+각 하위 폴더 = 하나의 Topic 엔티티. 내부 파일 = Note 엔티티.
 
-### 프로젝트 폴더
+### 일기 (Journal/DayOne/)
 
-**위치**: `vault/projects/*/`, `vault/archives/*/`
+각 파일 = JournalEntry (diary). 날짜 자동 추출.
 
-**폴더명 패턴**: `YYMM 프로젝트명` 또는 `YYMMDD 프로젝트명`
+### 미팅 (Journal/Meetings/)
 
-**추출 필드**:
-| 필드 | 소스 |
-|------|------|
-| Name | 폴더명에서 날짜 제외 |
-| Date | 폴더명의 YYMM/YYMMDD |
-| Tags | 내부 파일 YAML `tags` |
-| Summary | 내부 파일 YAML `summary` |
-| Status | active / archived |
+각 파일 = Meeting 엔티티.
 
 ### 관계 추출
 
 | 패턴 | 관계 |
 |------|------|
-| `[[Person Name]]` | `:knows` / `:involvedIn` |
-| 같은 미팅 참석 | `:participant` |
-| 프로젝트 내 언급 | `:relatedTo` |
+| `[[위키링크]]` | `:linksTo` |
+| 폴더 구조 | `:partOf` (Topic) |
+| 경로 매칭 | `:belongsTo` (Company) |
+| 콘텐츠 매칭 | `:usesTech` (TechStack) |
 
 ## 프리셋 쿼리
 
-### 인물 관련
-
-| 프리셋 | 설명 | 파라미터 |
+### 🏢 Career
+| Preset | 설명 | 파라미터 |
 |--------|------|----------|
-| `all_persons` | 모든 인물 | - |
-| `person_meetings` | 인물의 미팅 | 이름 |
-| `person_topics` | 논의 주제 | 이름 |
-| `person_projects` | 참여 프로젝트 | 이름 |
-| `person_network` | 아는 사람들 | 이름 |
-| `org_members` | 조직 소속 | 조직명 |
+| `all_companies` | 모든 회사 | - |
+| `company_history` | 회사별 히스토리 | 회사명 |
+| `company_notes` | 회사 관련 노트 | 회사명 |
+| `career_domain` | Career 프로젝트 | - |
 
-### 프로젝트 관련
+### 💻 Development
+| Preset | 설명 | 파라미터 |
+|--------|------|----------|
+| `all_tech` | 모든 기술 스택 | - |
+| `tech_projects` | 기술별 프로젝트 | 기술명 |
+| `project_tech_stack` | 프로젝트 기술 스택 | 프로젝트명 |
+| `dev_topics` | 개발 토픽 | - |
 
-| 프리셋 | 설명 | 파라미터 |
+### ✝️ Faith
+| Preset | 설명 | 파라미터 |
+|--------|------|----------|
+| `faith_topics` | Faith 토픽 | - |
+| `faith_notes` | Faith 노트 검색 | 키워드 |
+| `faith_all` | Faith 전체 | - |
+
+### 프로젝트
+| Preset | 설명 | 파라미터 |
 |--------|------|----------|
 | `all_projects` | 모든 프로젝트 | - |
 | `active_projects` | 활성 프로젝트 | - |
-| `archived_projects` | 아카이브 | - |
-| `project_details` | 상세 정보 | 프로젝트명 |
-| `search_projects` | 키워드 검색 | 키워드 |
+| `project_details` | 프로젝트 상세 | 프로젝트명 |
+| `project_timeline` | 타임라인 | - |
+| `search_projects` | 검색 | 키워드 |
 
-### 미팅/기타
-
-| 프리셋 | 설명 | 파라미터 |
+### 기타
+| Preset | 설명 | 파라미터 |
 |--------|------|----------|
-| `recent_meetings` | 최근 10개 | - |
-| `meetings_by_date` | 특정 월 | YYYY-MM |
-| `search_keyword` | 내용 검색 | 키워드 |
 | `stats` | 전체 통계 | - |
+| `domain_stats` | 도메인별 통계 | - |
+| `recent_journal` | 최근 일기 | - |
+| `recent_meetings` | 최근 미팅 | - |
+| `linked_entities` | 연결 엔티티 | 이름 |
+| `cross_domain` | 도메인 간 연결 | - |
+| `search_keyword` | 전체 검색 | 키워드 |
 
 ## 사용 예시
 
 ```bash
 source .venv/bin/activate
 
-# 모든 인물
-python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --preset all_persons
+# 전체 통계
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl --preset stats
 
-# 특정 인물 미팅
+# 바이브존 히스토리
 python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --preset person_meetings --param "John"
+  --preset company_history --param "바이브존"
 
-# 조직 소속
+# React Native 프로젝트
 python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --preset org_members --param "Acme"
+  --preset tech_projects --param "React Native"
 
-# 활성 프로젝트
-python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --preset active_projects
+# Faith 토픽
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl --preset faith_topics
 
-# 키워드 검색
-python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --preset search_keyword --param "AI"
+# 최근 일기
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl --preset recent_journal
 
-# 통계
+# 에하드 프로젝트 상세
 python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --preset stats
+  --preset project_details --param "Echad"
+
+# 도메인 간 연결
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl --preset cross_domain
 
 # 대화형 모드
-python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
-  --interactive
+python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl --interactive
 ```
 
 ## 환경 변수
@@ -222,23 +246,19 @@ python .claude/skills/ontology-query/scripts/query_knowledge.py knowledge.ttl \
 `.env` 파일:
 
 ```bash
-VAULT_PATH=./vault
+VAULT_PATH=~/dev/obsidian/my-vault
 OUTPUT_FILE=./knowledge.ttl
-PERSONS_DIR=persons
-PROJECTS_DIR=projects
-ARCHIVES_DIR=archives
 ```
 
 ## 요구사항
 
 - Python 3.10+
-- Claude Code CLI
+- Claude Code CLI (optional, for agent interface)
 
 ## 라이선스
 
 MIT License
 
-## 관련 프로젝트
+## 원본 프로젝트
 
-- [claude-meeting-notes](https://github.com/kubony/claude-meeting-notes) - 회의록 자동화
-- [claude-contact-crm](https://github.com/kubony/claude-contact-crm) - 연락처 CRM
+- [kubony/claude-knowledge-graph](https://github.com/kubony/claude-knowledge-graph) — 원본 레포
